@@ -1,0 +1,167 @@
+{
+  "schema": "openclaw.skill/1.0.0",
+  "id": "p31-simplex",
+  "name": "P31 SIMPLEX Orchestrator",
+  "description": "Bidirectional bridge between OpenClaw and P31 mesh infrastructure. Enables spoons-aware agent dispatch and safe ecosystem deployment.",
+  "version": "1.0.0",
+  "author": "P31 Labs",
+  "icon": "🔱",
+  
+  "triggers": {
+    "prefixes": ["p31", "🔱"],
+    "patterns": [
+      "p31 {command}",
+      "p31 {command} {args}",
+      "🔱 {command}"
+    ]
+  },
+  
+  "commands": {
+    "spoons": {
+      "description": "Check current spoon count and guardrail status",
+      "examples": [
+        "p31 spoons",
+        "🔱 spoons"
+      ],
+      "handler": {
+        "type": "webhook",
+        "endpoint": "https://p31-orchestrator.trimtab-signal.workers.dev/api/webhook/openclaw",
+        "method": "POST",
+        "payload": {
+          "command": "spoons",
+          "requestId": "{{uuid}}"
+        }
+      },
+      "response_template": "🥄 **Spoons: {{spoons}}** ({{level}})\n{{#guardrail_active}}⚠️ Guardrail ACTIVE - heavy operations blocked{{/guardrail_active}}"
+    },
+    
+    "state": {
+      "description": "Full mesh state including care score and Q factor",
+      "examples": ["p31 state"],
+      "handler": {
+        "type": "webhook",
+        "endpoint": "https://p31-orchestrator.trimtab-signal.workers.dev/api/webhook/openclaw",
+        "method": "POST",
+        "payload": {
+          "command": "state",
+          "requestId": "{{uuid}}"
+        }
+      },
+      "response_template": "📊 **Mesh State**\n• Spoons: {{spoons}}\n• Care Score: {{mesh.careScore}}\n• Q Factor: {{mesh.qFactor}}\n• Active: {{mesh.activeMinutes}}m"
+    },
+    
+    "agent": {
+      "description": "Dispatch P31 agent (STEWARD, COUNSEL, NARRATOR, etc.)",
+      "examples": [
+        "p31 agent STEWARD",
+        "p31 agent COUNSEL"
+      ],
+      "arguments": {
+        "agent": {
+          "type": "string",
+          "required": true,
+          "enum": ["STEWARD", "COUNSEL", "NARRATOR", "ORACLE", "MECHANIC"]
+        },
+        "prompt": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "handler": {
+        "type": "webhook",
+        "endpoint": "https://p31-orchestrator.trimtab-signal.workers.dev/api/webhook/openclaw",
+        "method": "POST",
+        "payload": {
+          "command": "agent",
+          "args": { "agent": "{{agent}}", "prompt": "{{prompt}}" },
+          "requestId": "{{uuid}}"
+        }
+      },
+      "spoons_check": {
+        "minimum": 3,
+        "on_insufficient": "Agent dispatch requires 3+ spoons. Try `p31 agent STEWARD` when recovered."
+      }
+    },
+    
+    "verify": {
+      "description": "Quick verification of P31 alignment",
+      "examples": ["p31 verify"],
+      "handler": {
+        "type": "webhook",
+        "endpoint": "https://p31-orchestrator.trimtab-signal.workers.dev/api/webhook/openclaw",
+        "method": "POST",
+        "payload": {
+          "command": "verify",
+          "requestId": "{{uuid}}"
+        }
+      }
+    },
+    
+    "deploy_plan": {
+      "description": "Generate deployment plan (dry run)",
+      "examples": [
+        "p31 deploy plan",
+        "p31 deploy plan workers"
+      ],
+      "arguments": {
+        "target": {
+          "type": "string",
+          "required": false,
+          "default": "workers"
+        }
+      },
+      "handler": {
+        "type": "webhook",
+        "endpoint": "https://p31-orchestrator.trimtab-signal.workers.dev/api/webhook/openclaw",
+        "method": "POST",
+        "payload": {
+          "command": "deploy_plan",
+          "args": { "target": "{{target}}" },
+          "requestId": "{{uuid}}"
+        }
+      },
+      "response_template": "📋 **Deployment Plan** ({{plan.steps.length}} steps)\n{{#plan.steps}}• {{step}}. {{action}} {{target}}\n{{/plan.steps}}\n\n**Next:** `p31 deploy confirm`"
+    },
+    
+    "deploy_confirm": {
+      "description": "Execute planned deployment (requires confirmation)",
+      "examples": ["p31 deploy confirm"],
+      "handler": {
+        "type": "webhook",
+        "endpoint": "https://p31-orchestrator.trimtab-signal.workers.dev/api/webhook/openclaw",
+        "method": "POST",
+        "payload": {
+          "command": "deploy_confirm",
+          "requestId": "{{uuid}}"
+        }
+      },
+      "spoons_check": {
+        "minimum": 2,
+        "on_insufficient": "Deploy requires 2+ spoons for safety. Rest and retry."
+      },
+      "confirmation_required": true,
+      "confirmation_message": "This will deploy to production. Confirm with 'yes'"
+    }
+  },
+  
+  "config": {
+    "webhook_secret": "${OPENCLAW_SECRET}",
+    "timeout_ms": 5000,
+    "retry_attempts": 2,
+    "spoons_header": "X-P31-Spoons"
+  },
+  
+  "guards": {
+    "spoons_aware": true,
+    "auto_throttle": {
+      "when_spoons_below": 3,
+      "action": "block_heavy",
+      "suggest_alternatives": ["p31 spoons", "p31 agent STEWARD"]
+    }
+  },
+  
+  "help": {
+    "trigger": "p31 help",
+    "text": "**P31 SIMPLEX Commands**\n\n🥄 `p31 spoons` - Check energy level\n📊 `p31 state` - Full mesh status\n🤖 `p31 agent {name}` - Dispatch agent (3+ spoons)\n✅ `p31 verify` - Quick alignment check\n📋 `p31 deploy plan` - Generate deploy plan\n🚀 `p31 deploy confirm` - Execute deploy (2+ spoons)\n\nAll commands respect your spoon count. Heavy operations auto-block when < 3 spoons."
+  }
+}
